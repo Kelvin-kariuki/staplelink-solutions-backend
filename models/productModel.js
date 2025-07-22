@@ -64,7 +64,20 @@ const productSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+    dimensions: {
+      length: Number,
+      width: Number,
+      height: Number,
+    },
+    warranty: {
+      type: String,
+      default: "1 year",
+    },
     createdAt: {
+      type: Date,
+      default: Date.now(),
+    },
+    updatedAt: {
       type: Date,
       default: Date.now(),
     },
@@ -75,6 +88,13 @@ const productSchema = new mongoose.Schema(
   }
 );
 
+//Virtual populate: Product reviews
+productSchema.virtual("virtualReviews", {
+  ref: "Review",
+  foreignField: "Product",
+  localField: "_id",
+});
+
 //DOCUMENT MIDDLEWARE: runs before .save() and .create()
 productSchema.pre("save", function (next) {
   this.inStock = this.stockQuantity > 0;
@@ -83,6 +103,13 @@ productSchema.pre("save", function (next) {
 
 productSchema.pre("save", function (next) {
   this.slug = slugify(this.name, { lower: true });
+  next();
+});
+
+productSchema.pre("save", function (next) {
+  if (!this.isNew) {
+    this.updatedAt = Date.now();
+  }
   next();
 });
 
