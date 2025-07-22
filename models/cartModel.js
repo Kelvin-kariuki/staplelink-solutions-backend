@@ -10,11 +10,16 @@ const cartItemSchema = new mongoose.Schema({
     type: Number,
     required: [true, "Quantity is required"],
     min: [1, "Quantity must be atleast 1"],
+    max: [99, "Quantity cannot exceed 99"],
     default: 1,
   },
   price: {
     type: Number,
     required: [true, "Price is required"],
+  },
+  priceDiscount: {
+    type: Number,
+    default: 0,
   },
 });
 
