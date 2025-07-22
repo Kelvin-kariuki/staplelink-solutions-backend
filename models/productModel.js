@@ -1,0 +1,91 @@
+const mongoose = require("mongoose");
+const slugify = require("slugify");
+
+const productSchema = new mongoose.Schema(
+  {
+    name: {
+      type: String,
+      required: [true, "A product must have a name"],
+      unique: true,
+      trim: true,
+    },
+    images: {
+      type: [String],
+      required: [true, "A least one product image is required"],
+      validate: [(val) => val.length > 0, "Please provide at least one image"],
+    },
+    price: {
+      type: Number,
+      required: [true, "Product price is required"],
+      min: [1, "Price cannot be negative"],
+    },
+    priceDiscount: {
+      type: Number,
+      validate: {
+        validator: function (val) {
+          return val < this.price;
+        },
+        message: "Discount price ({VALUE}) should be below regular price",
+      },
+    },
+    category: {
+      type: String,
+      required: true,
+      enum: [
+        "Printers",
+        "POS Systems",
+        "CCTV Cameras",
+        "ETR Machines",
+        "Computer Accessories",
+        "Monitors",
+      ],
+    },
+    summary: {
+      type: String,
+      trim: true,
+      required: [true, "A product must have a summary"],
+    },
+    description: {
+      type: String,
+      trim: true,
+    },
+    ratingsAverage: {
+      type: Number,
+      default: 4.5,
+      min: [1, "Rating must be above 1.0"],
+      max: [5, "Rating must be below or equal to 5.0"],
+    },
+    reviews: {
+      type: Number,
+      default: 0,
+    },
+    stockQuantity: { type: Number, default: 1 },
+    inStock: {
+      type: Boolean,
+      default: true,
+    },
+    createdAt: {
+      type: Date,
+      default: Date.now(),
+    },
+  },
+  {
+    toJSON: { virtuals: true },
+    toObject: { virtuals: true },
+  }
+);
+
+//DOCUMENT MIDDLEWARE: runs before .save() and .create()
+productSchema.pre("save", function (next) {
+  this.inStock = this.stockQuantity > 0;
+  next();
+});
+
+productSchema.pre("save", function (next) {
+  this.slug = slugify(this.name, { lower: true });
+  next();
+});
+
+const Product = mongoose.model("Product", productSchema);
+
+module.exports = Product;
