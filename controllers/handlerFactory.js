@@ -1,7 +1,6 @@
 const catchAsync = require("../utils/catchAsync");
 const APPError = require("../utils/appError");
 const APIFeatures = require("../utils/apiFeatures");
-const AppError = require("../utils/appError");
 
 /**
  * HANDLER FACTORY PATTERN
