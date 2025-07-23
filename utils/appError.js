@@ -1,4 +1,4 @@
-class AppError extends Error {
+class APPError extends Error {
   /**
    *
    */
@@ -13,4 +13,4 @@ class AppError extends Error {
   }
 }
 
-module.exports = AppError;
+module.exports = APPError;

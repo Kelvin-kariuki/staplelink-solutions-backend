@@ -49,9 +49,9 @@ class APIFeatures {
   sort() {
     if (this.queryString.sort) {
       const fields = this.queryString.sort.split(",").join(" ");
-      this.query = this.query.select(fields);
+      this.query = this.query.sort(fields);
     } else {
-      this.query = this.query.select("-createdAt");
+      this.query = this.query.sort("-createdAt");
     }
 
     return this;

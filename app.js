@@ -3,6 +3,8 @@ const cors = require("cors");
 const morgan = require("morgan");
 const cookieParser = require("cookie-parser");
 
+const productRouter = require("./routes/productRoutes");
+
 const app = express();
 
 //Middlewaares
@@ -12,8 +14,7 @@ app.use(express.json());
 app.use(cookieParser());
 
 //Routes
-app.get("/", (req, res) => {
-  res.send("APP is running");
-});
+app.use("/api/v1/products", productRouter);
+
 
 module.exports = app;

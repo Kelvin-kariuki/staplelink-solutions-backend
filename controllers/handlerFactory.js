@@ -108,7 +108,7 @@ exports.updateOne = (Model) =>
     });
 
     if (!document) {
-      return next(new AppError("No document found with that ID", 404));
+      return next(new APPError("No document found with that ID", 404));
     }
 
     res.status(200).json({
