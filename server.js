@@ -12,7 +12,7 @@ process.on("uncaughtException", (err) => {
 
 mongoose
   .connect(
-    process.env.MONGO_URI
+    process.env.DATABASE_LOCAL
     // ,{useNewUrlParser: true,useUnifiedTopology: true,}
   )
   .then(() => {
