@@ -1,0 +1,33 @@
+extends baseEmail
+
+block content
+  p Hi #{firstName},
+  
+  p Welcome to <strong style='color: #1e40af;'>Staplelink Solutions</strong> — we're excited to have you onboard! 🎉
+
+  .highlight
+    p(style='margin: 0; font-weight: 500;') 
+      | At Staplelink, we provide innovative business automation tools to help your business run smoother and smarter.
+
+  p To get started with your account, please confirm your email address by clicking the button below:
+
+  table.btn.btn-primary(role='presentation', border='0', cellpadding='0', cellspacing='0')
+    tbody
+      tr
+        td(align='center')
+          table(role='presentation', border='0', cellpadding='0', cellspacing='0')
+            tbody
+              tr
+                td
+                  a(href=`${url}`, target='_blank') Activate Your Account
+
+  p If you need any assistance or have questions, just reply to this email — we're here to help.
+
+  .signature
+    p Best regards,
+    p 
+      strong(style='color: #1e40af;') Kelvin Kariuki
+      br
+      | Founder & CEO, Staplelink Solutions
+      br
+      a(href='mailto:info@staplelinkssolutions.com', style='font-size: 14px;') info@staplelinkssolutions.com

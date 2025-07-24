@@ -1,0 +1,54 @@
+doctype html
+html
+  head
+    meta(name='viewport', content='width=device-width')
+    meta(http-equiv='Content-Type', content='text/html; charset=UTF-8')
+    title= subject
+
+    //- Import Inter font from Google Fonts
+    link(href='https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap', rel='stylesheet')
+
+    include _style
+  body
+    table.body(role='presentation', border='0', cellpadding='0', cellspacing='0')
+      tbody
+        tr
+          td
+          td.container
+            .content
+              // START CENTERED WHITE CONTAINER
+              table.main(role='presentation')
+
+                // START MAIN AREA
+                tbody
+                  tr
+                    td.wrapper
+                      // BRAND HEADER
+                      .brand-header
+                        h1 Staplelink Solutions
+                        p(style='margin: 5px 0 0 0; font-size: 14px; opacity: 0.9;') Business Automation Solutions Provider
+                      
+                      table(role='presentation', border='0', cellpadding='0', cellspacing='0')
+                        tbody
+                          tr
+                            td
+                              // CONTENT
+                              block content
+
+              // START FOOTER
+              .footer
+                table(role='presentation', border='0', cellpadding='0', cellspacing='0')
+                  tbody
+                    tr
+                      td.content-block
+                        span.apple-link 
+                          strong Staplelink Solutions
+                          br
+                          | 123 Innovation Hub, Nairobi Kenya
+                        br
+                        br
+                        |  Don't like these emails? 
+                        a(href='#', style='color: #2563eb;') Unsubscribe
+                      td.content-block(style='padding-top: 15px;')
+                        p(style='font-size: 11px; color: #94a3b8; margin: 0;') 
+                          | © 2025 Staplelink Solutions. All rights reserved.
