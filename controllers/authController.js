@@ -6,12 +6,25 @@ const catchAsync = require("../utils/catchAsync");
 const APPError = require("../utils/appError");
 const Email = require("../utils/emails");
 
+/**
+ * UTILITY FUNCTION: Sign JWT Token
+ * Creates a JSON Web Token for authenticated users
+ * @param {string} id - User's unique identifier from database
+ * @returns {string} - Signed JWT token
+ */
 const signToken = (id) => {
   return jwt.sign({ id }, process.env.JWT_SECRET, {
     expiresIn: process.env.JWT_EXPIRES_IN,
   });
 };
 
+/**
+ * UTILITY FUNCTION: Create and Send JWT Token
+ * Creates a JWT token, sets it as an HTTP-only cookie, and sends response
+ * @param {Object} user - User object from database
+ * @param {number} statusCode - HTTP status code to send
+ * @param {Object} res - Express response object
+ */
 const createSendToken = (user, statusCode, res) => {
   const token = signToken(user._id);
 
@@ -37,13 +50,18 @@ const createSendToken = (user, statusCode, res) => {
   });
 };
 
+/**
+ * SIGNUP CONTROLLER
+ * Handles new user registration
+ * Creates user account, sends welcome email, and logs them in
+ */
 exports.signup = catchAsync(async (req, res, next) => {
   const newUser = await User.create({
-    name: req.body.name,
+    firstName: req.body.firstName,
+    lastName: req.body.lastName,
     email: req.body.email,
     password: req.body.password,
     passwordConfirm: req.body.passwordConfirm,
-    role: req.body.role,
   });
 
   const url = `${req.protocol}://${req.get("host")}/me`;
@@ -53,6 +71,11 @@ exports.signup = catchAsync(async (req, res, next) => {
   createSendToken(newUser, 201, res);
 });
 
+/**
+ * LOGIN CONTROLLER
+ * Handles user authentication and login
+ * Validates credentials and issues JWT token
+ */
 exports.login = catchAsync(async (req, res, next) => {
   const { email, password } = req.body;
 
@@ -69,9 +92,14 @@ exports.login = catchAsync(async (req, res, next) => {
   }
 
   //3)If everything is ok, send token to client
-  createSendToken(user, 200, user);
+  createSendToken(user, 200, res);
 });
 
+/**
+ * PROTECT MIDDLEWARE
+ * Protects routes by verifying JWT tokens
+ * Ensures only authenticated users can access protected resources
+ */
 exports.protect = catchAsync(async (req, res, next) => {
   //1)Get token and check if it exists.
   let token;
@@ -113,6 +141,12 @@ exports.protect = catchAsync(async (req, res, next) => {
   next();
 });
 
+/**
+ * RESTRICT TO MIDDLEWARE
+ * Authorization middleware - restricts access based on user roles
+ * @param {...string} roles - Allowed roles (e.g., 'admin', 'user', 'moderator')
+ * @returns {Function} - Express middleware function
+ */
 exports.restrictTo = (...roles) => {
   return (req, res, next) => {
     //roles is an array => ['admin'], role as at now = 'user'
@@ -128,6 +162,11 @@ exports.restrictTo = (...roles) => {
   };
 };
 
+/**
+ * FORGOT PASSWORD CONTROLLER
+ * Initiates password reset process
+ * Generates reset token and sends reset email
+ */
 exports.forgotPassword = catchAsync(async (req, res, next) => {
   //1)Get user based on POSTED Email.
   const user = await User.findOne({ email: req.body.email });
@@ -144,7 +183,7 @@ exports.forgotPassword = catchAsync(async (req, res, next) => {
     const resetURL = `${req.protocol}://${req.get(
       "host"
     )}/api/v1/users/resetPassword/${resetToken}`;
-    await new Email(user, resetURL).sendPasswordReset();
+    await new Email(user, resetURL, resetToken).sendPasswordReset();
 
     res.status(200).json({
       status: "success",
@@ -164,11 +203,18 @@ exports.forgotPassword = catchAsync(async (req, res, next) => {
   }
 });
 
+/**
+ * RESET PASSWORD CONTROLLER
+ * Completes password reset process using reset token
+ * Validates token and updates user password
+ */
 exports.resetPassword = catchAsync(async (req, res, next) => {
   //1)Get user based on the token.
+  const receivedToken = req.params.token.trim().replace(/\s+/g, "");
+
   const hashedToken = crypto
     .createHash("sha256")
-    .updated(req.params.token)
+    .update(receivedToken)
     .digest("hex");
 
   const user = await User.findOne({
@@ -192,6 +238,11 @@ exports.resetPassword = catchAsync(async (req, res, next) => {
   createSendToken(user, 200, res);
 });
 
+/**
+ * UPDATE PASSWORD CONTROLLER
+ * Allows authenticated users to change their password
+ * Requires current password for security
+ */
 exports.updatePassword = catchAsync(async (req, res, next) => {
   const { passwordCurrent, password, passwordConfirm } = req.body;
   if (!passwordCurrent || !password || !passwordConfirm) {
@@ -220,4 +271,31 @@ exports.updatePassword = catchAsync(async (req, res, next) => {
 
   //4)Log user in, send JWT
   createSendToken(currentUser, 200, res);
+});
+
+/**
+ * CREATE ADMIN CONTROLLER
+ * Protected route for existing admins to create new admin users
+ * Use this after you have your first admin
+ */
+exports.createAdmin = catchAsync(async (req, res, next) => {
+  const newAdmin = await User.create({
+    firstName: req.body.firstName,
+    lastName: req.body.lastName,
+    email: req.body.email,
+    phone: req.body.phone,
+    password: req.body.password,
+    passwordConfirm: req.body.passwordConfirm,
+    role: "admin",
+    address: req.body.address || {},
+  });
+
+  newAdmin.password = undefined;
+
+  res.status(201).json({
+    status: "success",
+    data: {
+      user: newAdmin,
+    },
+  });
 });

@@ -1,10 +1,17 @@
+const crypto = require("crypto");
 const mongoose = require("mongoose");
+const bcrypt = require("bcryptjs");
 
 const userSchema = new mongoose.Schema(
   {
-    fullName: {
+    firstName: {
       type: String,
-      required: [true, "Full name is Required"],
+      required: [true, "First name is Required"],
+      trim: true,
+    },
+    lastName: {
+      type: String,
+      required: [true, "Last name is Required"],
       trim: true,
     },
     email: {
@@ -113,6 +120,47 @@ userSchema.pre("save", async function (next) {
 
   next();
 });
+
+userSchema.methods.correctPassword = async function (
+  candidatePassword,
+  userPassword
+) {
+  return await bcrypt.compare(candidatePassword, userPassword);
+};
+
+userSchema.methods.changedPasswordAfter = async function (JWTTimestamp) {
+  if (this.passwordChangedAt) {
+    const changedTimestamp = parseInt(
+      this.passwordChangedAt.getTime() / 1000,
+      10
+    );
+
+    return JWTTimestamp < changedTimestamp;
+  }
+
+  //False means NOT changed
+  return false;
+};
+
+userSchema.methods.createPasswordResetToken = function () {
+  const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+  let resetCode = "";
+
+  // Generate 8 random characters
+  for (let i = 0; i < 8; i++) {
+    const randomIndex = crypto.randomInt(0, chars.length);
+    resetCode += chars[randomIndex];
+  }
+
+  this.passwordResetToken = crypto
+    .createHash("sha256")
+    .update(resetCode)
+    .digest("hex");
+
+  this.passwordResetExpires = Date.now() + 5 * 60 * 1000; // 5 minutes
+
+  return resetCode;
+};
 
 const User = mongoose.model("User", userSchema);
 

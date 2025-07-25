@@ -15,7 +15,7 @@ module.exports = class Email {
    */
   constructor(user, url, token = null) {
     this.to = user.email;
-    this.firstName = user.name.split(" ")[0];
+    this.firstName = user.firstName
     this.url = url;
     this.token = token;
     this.from = `Kelvin Kariuki <${process.env.EMAIL_FROM}>`;
