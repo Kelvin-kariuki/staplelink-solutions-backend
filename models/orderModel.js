@@ -1,4 +1,5 @@
 const mongoose = require("mongoose");
+const { v4: uuidv4 } = require('uuid');
 
 const orderItemSchema = new mongoose.Schema({
   product: {
@@ -27,7 +28,7 @@ const orderSchema = new mongoose.Schema({
   orderNumber: {
     type: String,
     unique: true,
-    required: [true, "Order number is required"],
+    // required: [true, "Order number is required"],
   },
   user: {
     type: mongoose.Schema.ObjectId,
@@ -95,8 +96,8 @@ orderSchema.virtual("payment", {
 //Generate order number before saving
 orderSchema.pre("save", function (next) {
   if (this.isNew) {
-    const timestamp = Date.now().toString();
-    this.orderNumber = `ORD-${timestamp.slice(-8)}`;
+    const shortId = uuidv4().replace(/-/g, "").substring(0, 8).toUpperCase();
+    this.orderNumber = `ORD-${shortId}`;
   }
   next();
 });

@@ -74,7 +74,7 @@ exports.createOrder = catchAsync(async (req, res, next) => {
   // Populate order for response
   await order.populate({
     path: "items.product",
-    select: "name images category",
+    select: "firstName lastName images category",
   });
 
   res.status(201).json({
@@ -103,7 +103,7 @@ exports.getMyOrders = catchAsync(async (req, res, next) => {
   const orders = await Order.find(filter)
     .populate({
       path: "items.product",
-      select: "name images category",
+      select: "firstName lastName images category",
     })
     .sort({ createdAt: -1 })
     .skip(skip)
@@ -137,7 +137,7 @@ exports.getOrder = catchAsync(async (req, res, next) => {
   }).populate([
     {
       path: "items.product",
-      select: "name images category",
+      select: "firstName lastName images category",
     },
     {
       path: "payment",
@@ -227,7 +227,7 @@ exports.getAllOrders = catchAsync(async (req, res, next) => {
     .populate([
       {
         path: "user",
-        select: "name email phone",
+        select: "firstName lastName email phone",
       },
       {
         path: "items.product",
@@ -307,7 +307,7 @@ exports.updateOrderStatus = catchAsync(async (req, res, next) => {
   await order.populate([
     {
       path: "user",
-      select: "name email phone",
+      select: "firstName lastName email phone",
     },
     {
       path: "items.product",

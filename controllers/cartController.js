@@ -2,6 +2,7 @@ const Cart = require("../models/cartModel");
 const Product = require("../models/productModel");
 const catchAsync = require("../utils/catchAsync");
 const APPError = require("../utils/appError");
+const { router } = require("../routes/cartRoutes");
 
 //Get user's cart
 exports.getCart = catchAsync(async (req, res, next) => {
@@ -25,6 +26,7 @@ exports.getCart = catchAsync(async (req, res, next) => {
 
   res.status(200).json({
     status: "success",
+    results: cart.length,
     data: {
       cart,
     },
@@ -112,7 +114,7 @@ exports.updateCartItem = catchAsync(async (req, res, next) => {
   const { quantity } = req.body;
 
   if (!quantity || quantity < 1 || quantity > 99) {
-    return next(new APPError("Qunatity must be between 1 and 99", 400));
+    return next(new APPError("Quantity must be between 1 and 99", 400));
   }
 
   const cart = await Cart.findOne({ user: req.user.id });
@@ -281,3 +283,4 @@ exports.syncCart = catchAsync(async (req, res, next) => {
     },
   });
 });
+
