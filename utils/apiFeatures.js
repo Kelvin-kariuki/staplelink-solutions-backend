@@ -27,13 +27,25 @@ class APIFeatures {
   filter() {
     // 1A) Basic Filtering
     const queryObject = { ...this.queryString };
-    const excludedFields = ["page", "sort", "limit", "fields"];
+    const excludedFields = ["page", "sort", "limit", "fields", "searchTerm"];
     excludedFields.forEach((el) => delete queryObject[el]);
 
     //1B) Advanced Filtering
     let queryStr = JSON.stringify(queryObject);
     queryStr = queryStr.replace(/\b(gte|gt|lte|lt)\b/g, (match) => `$${match}`);
     this.query = this.query.find(JSON.parse(queryStr));
+
+    // 🔎 Handle search term (case-insensitive match on name or description)
+    if (this.queryString.searchTerm) {
+      this.query = this.query.find({
+        $or: [
+          { name: { $regex: this.queryString.searchTerm, $options: "i" } },
+          {
+            description: { $regex: this.queryString.searchTerm, $options: "i" },
+          },
+        ],
+      });
+    }
 
     return this;
   }
@@ -86,9 +98,12 @@ class APIFeatures {
    */
   paginate() {
     const page = this.queryString.page * 1 || 1;
-    const limit = this.queryString.limit * 1 || 100;
+    const limit = this.queryString.limit * 1 || 10;
     const skip = (page - 1) * limit;
     this.query = this.query.skip(skip).limit(limit);
+
+    // keep for later use
+    this.pagination = { page, limit };
 
     return this;
   }

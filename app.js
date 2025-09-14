@@ -12,7 +12,15 @@ const paymentRouter = require("./routes/paymentRoutes");
 const app = express();
 
 //Middlewaares
-app.use(cors());
+const corsOptions = {
+  origin: "http://localhost:5173",
+  methods: ["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
+  credentials: true,
+};
+
+app.use(cors(corsOptions));
+app.options(/.*/, cors(corsOptions));
+
 app.use(morgan("dev"));
 app.use(express.json());
 app.use(cookieParser());

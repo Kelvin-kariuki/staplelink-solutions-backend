@@ -27,10 +27,24 @@ exports.getAll = (Model, popOptions) =>
 
     const documents = await features.query;
 
+    // Get total count for pagination (without skip/limit)
+    const totalDocuments = await Model.countDocuments();
+
+    const pagination = {
+      page: features.pagination?.page || 1,
+      limit: features.pagination?.limit || 10,
+      totalDocuments,
+      totalPages: Math.ceil(
+        totalDocuments / (features.pagination?.limit || 10)
+      ),
+      count: documents.length, // number of docs in current page
+    };
+
     //Send response
     res.status(200).json({
       status: "success",
       results: documents.length,
+      pagination,
       data: {
         documents,
       },

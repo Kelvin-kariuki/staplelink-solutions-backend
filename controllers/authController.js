@@ -204,12 +204,43 @@ exports.forgotPassword = catchAsync(async (req, res, next) => {
 });
 
 /**
- * RESET PASSWORD CONTROLLER
- * Completes password reset process using reset token
- * Validates token and updates user password
+ * RESET PASSWORD CONTROLLER.
+ * Completes password reset process after token verification.
  */
 exports.resetPassword = catchAsync(async (req, res, next) => {
-  //1)Get user based on the token.
+  const receivedToken = req.params.token.trim().replace(/\s+/g, "");
+
+  const hashedToken = crypto
+    .createHash("sha256")
+    .update(receivedToken)
+    .digest("hex");
+
+  // User must exist & token must still be valid.
+  const user = await User.findOne({
+    passwordResetToken: hashedToken,
+    passwordResetExpires: { $gt: Date.now() },
+  });
+
+  if (!user) {
+    return next(new APPError("Token is invalid or has expired!", 400));
+  }
+
+  // Update password.
+  user.password = req.body.password;
+  user.passwordConfirm = req.body.passwordConfirm;
+  user.passwordResetToken = undefined;
+  user.passwordResetExpires = undefined;
+  await user.save();
+
+  // Send JWT (log user in immediately after reset)
+  createSendToken(user, 200, res);
+});
+
+/**
+ * VERIFY RESET TOKEN CONTROLLER.
+ * Validates a reset token without changing password.
+ */
+exports.verifyResetToken = catchAsync(async (req, res, next) => {
   const receivedToken = req.params.token.trim().replace(/\s+/g, "");
 
   const hashedToken = crypto
@@ -222,19 +253,46 @@ exports.resetPassword = catchAsync(async (req, res, next) => {
     passwordResetExpires: { $gt: Date.now() },
   });
 
-  //2) If token has not expired, and there is user, set the new password.
   if (!user) {
     return next(new APPError("Token is invalid or has expired!", 400));
   }
 
+  res.status(200).json({
+    status: "success",
+    message: "Token is valid",
+  });
+});
+
+/**
+ * RESET PASSWORD CONTROLLER.
+ * Completes password reset process after token verification.
+ */
+exports.resetPassword = catchAsync(async (req, res, next) => {
+  const receivedToken = req.params.token.trim().replace(/\s+/g, "");
+
+  const hashedToken = crypto
+    .createHash("sha256")
+    .update(receivedToken)
+    .digest("hex");
+
+  // User must exist & token must still be valid
+  const user = await User.findOne({
+    passwordResetToken: hashedToken,
+    passwordResetExpires: { $gt: Date.now() },
+  });
+
+  if (!user) {
+    return next(new APPError("Token is invalid or has expired!", 400));
+  }
+
+  // Update password
   user.password = req.body.password;
   user.passwordConfirm = req.body.passwordConfirm;
   user.passwordResetToken = undefined;
   user.passwordResetExpires = undefined;
   await user.save();
 
-  //3)Update changedPasswordAt property for the user
-  //4)Log the user in, send JWT
+  // Send JWT (log user in immediately after reset)
   createSendToken(user, 200, res);
 });
 
