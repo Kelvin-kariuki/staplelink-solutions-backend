@@ -6,13 +6,22 @@ const router = express.Router();
 router
   .route("/")
   .get(productController.getAllProducts)
-  .post(productController.createProduct);
+  .post(
+    productController.uploadProductImages,
+    productController.resizeProductImages,
+    productController.createProduct
+  );
 
 router
   .route("/:id")
   .get(productController.getProductById)
-  .patch(productController.updateProduct)
+  .put(
+    productController.setProductId,
+    productController.uploadProductImages,
+    productController.resizeProductImages,
+    //productController.deleteOldImages,
+    productController.updateProduct
+  )
   .delete(productController.deleteProduct);
 
-
-module.exports = router
+module.exports = router;

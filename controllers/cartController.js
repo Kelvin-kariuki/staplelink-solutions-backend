@@ -8,7 +8,7 @@ const { router } = require("../routes/cartRoutes");
 exports.getCart = catchAsync(async (req, res, next) => {
   const cart = await Cart.findOne({ user: req.user.id }).populate({
     path: "items.product",
-    select: "name images price priceDiscount inStock stockQuantity",
+    select: "name price images inStock stockQuantity category description",
   });
 
   if (!cart) {
@@ -283,4 +283,3 @@ exports.syncCart = catchAsync(async (req, res, next) => {
     },
   });
 });
-

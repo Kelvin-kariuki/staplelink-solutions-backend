@@ -14,7 +14,7 @@ router.post("/sync", cartController.syncCart);
 
 router
   .route("/items/:itemId")
-  .patch(cartController.updateCartItem)
+  .put(cartController.updateCartItem)
   .delete(cartController.removeFromCart);
 
 module.exports = router;
