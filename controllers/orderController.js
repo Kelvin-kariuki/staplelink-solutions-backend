@@ -5,7 +5,7 @@ const catchAsync = require("../utils/catchAsync");
 const AppError = require("../utils/appError");
 
 exports.createOrder = catchAsync(async (req, res, next) => {
-  // Get user's cart
+  // Get user's cart.
   const cart = await Cart.findOne({ user: req.user.id }).populate(
     "items.product"
   );
@@ -14,7 +14,7 @@ exports.createOrder = catchAsync(async (req, res, next) => {
     return next(new AppError("Cart is empty", 400));
   }
 
-  // Validate cart items and stock availability
+  // Validate cart items and stock availability.
   const orderItems = [];
   let subtotal = 0;
 
@@ -37,7 +37,7 @@ exports.createOrder = catchAsync(async (req, res, next) => {
     orderItems.push({
       product: product._id,
       productName: product.name,
-      productImage: product.images[0], // Store first image
+      productImage: product.images[0], // Store first image.
       quantity: cartItem.quantity,
       price: cartItem.price,
       total: itemTotal,
@@ -48,7 +48,7 @@ exports.createOrder = catchAsync(async (req, res, next) => {
   //   const total = subtotal + deliveryFees;
   const total = subtotal;
 
-  // Create order
+  // Create order.
   const order = await Order.create({
     user: req.user.id,
     items: orderItems,
@@ -57,7 +57,7 @@ exports.createOrder = catchAsync(async (req, res, next) => {
     total,
   });
 
-  // Update product stock quantities
+  // Update product stock quantities.
   for (const cartItem of cart.items) {
     await Product.findByIdAndUpdate(cartItem.product._id, {
       $inc: { stockQuantity: -cartItem.quantity },
@@ -65,13 +65,13 @@ exports.createOrder = catchAsync(async (req, res, next) => {
     });
   }
 
-  // Clear the cart
+  // Clear the cart.
   await Cart.findOneAndUpdate(
     { user: req.user.id },
     { items: [], subTotal: 0 }
   );
 
-  // Populate order for response
+  // Populate order for response.
   await order.populate({
     path: "items.product",
     select: "firstName lastName images category",
@@ -86,20 +86,18 @@ exports.createOrder = catchAsync(async (req, res, next) => {
   });
 });
 
-// Get all orders for current user
+// Get all orders for current user.
 exports.getMyOrders = catchAsync(async (req, res, next) => {
   const page = parseInt(req.query.page) || 1;
   const limit = parseInt(req.query.limit) || 10;
   const skip = (page - 1) * limit;
 
-  // Build filter
   const filter = { user: req.user.id };
 
   if (req.query.status) {
     filter.status = req.query.status;
   }
 
-  // Get orders with pagination
   const orders = await Order.find(filter)
     .populate({
       path: "items.product",
@@ -109,7 +107,6 @@ exports.getMyOrders = catchAsync(async (req, res, next) => {
     .skip(skip)
     .limit(limit);
 
-  // Get total count for pagination
   const totalOrders = await Order.countDocuments(filter);
   const totalPages = Math.ceil(totalOrders / limit);
 
@@ -129,7 +126,7 @@ exports.getMyOrders = catchAsync(async (req, res, next) => {
   });
 });
 
-//Order details
+//Order details.
 exports.getOrder = catchAsync(async (req, res, next) => {
   const order = await Order.findOne({
     _id: req.params.id,
@@ -156,7 +153,7 @@ exports.getOrder = catchAsync(async (req, res, next) => {
   });
 });
 
-// Cancel order (only if status is pending or confirmed)
+// Cancel order (only if status is pending or confirmed).
 exports.cancelOrder = catchAsync(async (req, res, next) => {
   const order = await Order.findOne({
     _id: req.params.id,
@@ -171,7 +168,7 @@ exports.cancelOrder = catchAsync(async (req, res, next) => {
     return next(new AppError("Order cannot be cancelled at this stage", 400));
   }
 
-  // Restore product stock quantities
+  // Restore product stock quantities.
   for (const item of order.items) {
     await Product.findByIdAndUpdate(item.product, {
       $inc: { stockQuantity: item.quantity },
@@ -191,13 +188,13 @@ exports.cancelOrder = catchAsync(async (req, res, next) => {
   });
 });
 
-//ADMIN CONTROLL ACTIONS (Admin only)
+//ADMIN CONTROLL ACTIONS (Admin only).
 exports.getAllOrders = catchAsync(async (req, res, next) => {
   const page = parseInt(req.query.page) || 1;
   const limit = parseInt(req.query.limit) || 10;
   const skip = (page - 1) * limit;
 
-  // Build filter
+  // Build filter.
   const filter = {};
 
   if (req.query.status) {
@@ -212,7 +209,7 @@ exports.getAllOrders = catchAsync(async (req, res, next) => {
     filter.user = req.query.user;
   }
 
-  // Date range filter
+  // Date range filter.
   if (req.query.startDate || req.query.endDate) {
     filter.createdAt = {};
     if (req.query.startDate) {
@@ -257,7 +254,7 @@ exports.getAllOrders = catchAsync(async (req, res, next) => {
   });
 });
 
-// Update order status (Admin only)
+// Update order status (Admin only).
 exports.updateOrderStatus = catchAsync(async (req, res, next) => {
   const { status } = req.body;
   const validStatuses = [
@@ -279,7 +276,7 @@ exports.updateOrderStatus = catchAsync(async (req, res, next) => {
     return next(new AppError("Order not found", 404));
   }
 
-  // Set appropriate timestamps
+  // Set appropriate timestamps.
   const now = new Date();
 
   if (status === "confirmed" && order.status === "pending") {
@@ -292,7 +289,7 @@ exports.updateOrderStatus = catchAsync(async (req, res, next) => {
     status === "cancelled" &&
     !["cancelled", "delivered"].includes(order.status)
   ) {
-    // Restore product stock if cancelling
+    // Restore product stock if cancelling.
     for (const item of order.items) {
       await Product.findByIdAndUpdate(item.product, {
         $inc: { stockQuantity: item.quantity },
@@ -324,7 +321,7 @@ exports.updateOrderStatus = catchAsync(async (req, res, next) => {
   });
 });
 
-// Get order statistics (Admin only)
+// Get order statistics (Admin only).
 exports.getOrderStats = catchAsync(async (req, res, next) => {
   const stats = await Order.aggregate([
     {
@@ -349,7 +346,7 @@ exports.getOrderStats = catchAsync(async (req, res, next) => {
     },
   ]);
 
-  // Monthly stats for current year
+  // Monthly stats for current year.
   const monthlyStats = await Order.aggregate([
     {
       $match: {

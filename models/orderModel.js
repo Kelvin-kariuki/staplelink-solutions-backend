@@ -1,5 +1,5 @@
 const mongoose = require("mongoose");
-const { v4: uuidv4 } = require('uuid');
+const { v4: uuidv4 } = require("uuid");
 
 const orderItemSchema = new mongoose.Schema({
   product: {
@@ -7,8 +7,8 @@ const orderItemSchema = new mongoose.Schema({
     ref: "Product",
     required: [true, "Order item must reference a product"],
   },
-  productName: String, // Store at time of order
-  productImage: String, // Store primary image
+  productName: String,
+  productImage: String,
   quantity: {
     type: Number,
     required: [true, "Quantity is required"],
@@ -42,13 +42,12 @@ const orderSchema = new mongoose.Schema({
   },
   shipping: {
     type: Number,
-    default: 200, // Default shipping cost in KES
+    default: 200,
   },
   total: {
     type: Number,
     required: [true, "Total is required"],
   },
-  // Delivery address
   shippingAddress: {
     firstName: String,
     lastName: String,
@@ -93,7 +92,7 @@ orderSchema.virtual("payment", {
 });
 
 // MIDDLEWARES
-//Generate order number before saving
+//Generate order number before saving.
 orderSchema.pre("save", function (next) {
   if (this.isNew) {
     const shortId = uuidv4().replace(/-/g, "").substring(0, 8).toUpperCase();

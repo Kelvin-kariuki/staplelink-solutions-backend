@@ -1,11 +1,5 @@
 const mongoose = require("mongoose");
 
-/**
- * Payment Schema for M-Pesa STK Push Integration
- * This schema handles STK Push payments only, keeping it simple and focused.
- * STK Push is when the customer receives a payment prompt on their phone.
- */
-
 const paymentSchema = new mongoose.Schema({
   order: {
     type: mongoose.Schema.ObjectId,
@@ -45,29 +39,23 @@ const paymentSchema = new mongoose.Schema({
         message: "Please provide a valid Kenyan phone number for M-Pesa",
       },
     },
-    // STK Push specific
-    checkoutRequestId: String, // STK push request ID
+    checkoutRequestId: String,
     merchantRequestId: String,
-    // Common M-Pesa fields
-    transactionId: String, // M-Pesa transaction ID
-    mpesaReceiptNumber: String, // Same as transactionId but kept for clarity
-    transactionDate: String, // Format: YYYYMMDDHHMMSS
+    transactionId: String,
+    mpesaReceiptNumber: String,
+    transactionDate: String,
 
-    // Response codes
     responseCode: String,
     responseDescription: String,
     resultCode: String,
     resultDesc: String,
 
-    // Additional M-Pesa fields
     accountReference: String,
     transactionDesc: String,
 
-    // Paybill/Buy Goods specific
-    businessShortCode: String, // Your paybill/till number
-    billRefNumber: String, // Bill reference number for paybill
+    businessShortCode: String,
+    billRefNumber: String,
 
-    // Customer details from M-Pesa
     firstName: String,
     middleName: String,
     lastName: String,
@@ -89,7 +77,6 @@ const paymentSchema = new mongoose.Schema({
     unique: true,
     // required: [true, "Transaction reference is required"],
   },
-  // Store M-Pesa API responses
   apiResponses: {
     initiateResponse: {
       type: Object,
@@ -105,14 +92,12 @@ const paymentSchema = new mongoose.Schema({
     },
   },
 
-  // Retry mechanism
   retryCount: {
     type: Number,
     default: 0,
     max: 3,
   },
   lastRetryAt: Date,
-  // Timestamps
   createdAt: {
     type: Date,
     default: Date.now,
@@ -129,15 +114,14 @@ const paymentSchema = new mongoose.Schema({
   },
 });
 
-// INDEXES
+// INDEXES.
 paymentSchema.index({ "mpesaDetails.checkoutRequestId": 1 });
 paymentSchema.index({ "mpesaDetails.merchantRequestId": 1 });
 paymentSchema.index({ "mpesaDetails.transactionId": 1 });
 paymentSchema.index({ status: 1, createdAt: -1 });
 paymentSchema.index({ user: 1, createdAt: -1 });
 
-//MIDDLEWARES
-// Generate transaction reference
+//MIDDLEWARES.
 paymentSchema.pre("save", function (next) {
   if (this.isNew) {
     this.transactionRef = `TXN-${Date.now()}-${Math.random()
@@ -148,12 +132,12 @@ paymentSchema.pre("save", function (next) {
   next();
 });
 
-// Format phone number before saving
+// Format phone number before saving.
 paymentSchema.pre("save", function (next) {
   if (this.mpesaDetails?.phoneNumber) {
     let phone = this.mpesaDetails.phoneNumber.replace(/\s/g, "");
 
-    // Convert to 254 format
+    // Convert to 254 format.
     if (phone.startsWith("0")) {
       phone = "254" + phone.substring(1);
     } else if (phone.startsWith("+254")) {
@@ -167,7 +151,6 @@ paymentSchema.pre("save", function (next) {
   next();
 });
 
-// Update timestamps based on status changes
 paymentSchema.pre("save", function (next) {
   const now = new Date();
 
@@ -191,7 +174,7 @@ paymentSchema.pre("save", function (next) {
   next();
 });
 
-// METHODS
+// METHODS.
 paymentSchema.methods.isExpired = function () {
   return this.expiresAt && new Date() > this.expiresAt;
 };
@@ -206,7 +189,7 @@ paymentSchema.methods.incrementRetry = function () {
   return this.save();
 };
 
-// STATICS
+// STATICS.
 paymentSchema.statics.findByCheckoutRequestId = function (checkoutRequestId) {
   return this.findOne({ "mpesaDetails.checkoutRequestId": checkoutRequestId });
 };

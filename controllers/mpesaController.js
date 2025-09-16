@@ -4,29 +4,25 @@ const catchAsync = require("../utils/catchAsync");
 const APPError = require("../utils/appError");
 
 /**
- * INITIATE STK PUSH PAYMENT
- *
+ * INITIATE STK PUSH PAYMENT.
  * This endpoint starts the M-Pesa payment process by:
  * 1. Validating the request data.
  * 2. Creating a payment record.
  * 3. Sending STK push to customer's phone.
- *
- * POST /api/v1/payments/stk-push
- * Body: { orderId, phoneNumber, amount, accountReference?, transactionDesc? }
+ * POST /api/v1/payments/stk-push.
+ * Body: { orderId, phoneNumber, amount, accountReference?, transactionDesc? }.
  */
 exports.initiateSTKPush = catchAsync(async (req, res, next) => {
   const { orderId, phoneNumber, amount, accountReference, transactionDesc } =
     req.body;
-  const userId = req.user.id; // From auth middleware
+  const userId = req.user.id; // From auth middleware.
 
-  // 1. VALIDATE REQUIRED FIELDS.
   if (!orderId || !phoneNumber || !amount) {
     return next(
       new APPError("Order ID, phone number, and amount are required", 400)
     );
   }
 
-  // 2. VALIDATE PHONE NUMBER FORMAT.
   if (!mpesaService.isValidPhoneNumber(phoneNumber)) {
     return next(
       new APPError(
@@ -36,15 +32,12 @@ exports.initiateSTKPush = catchAsync(async (req, res, next) => {
     );
   }
 
-  // 3. VALIDATE AMOUNT.
   if (amount < 1) {
     return next(new APPError("Amount must be at least 1 KES", 400));
   }
 
-  // Format phone number to M-Pesa standard.
   const formattedPhone = mpesaService.formatPhoneNumber(phoneNumber);
 
-  // 4. CHECK FOR EXISTING PAYMENT.
   const existingPayment = await Payment.findOne({ order: orderId });
   if (existingPayment && existingPayment.status === "completed") {
     return next(new APPError("Payment already completed for this order", 400));
@@ -52,15 +45,10 @@ exports.initiateSTKPush = catchAsync(async (req, res, next) => {
 
   let payment;
   try {
-    // 5. CREATE OR UPDATE PAYMENT RECORD.
-
     if (
       existingPayment &&
       ["pending", "failed", "timeout"].includes(existingPayment.status)
     ) {
-      // Update existing failed/expired payment.
-      console.log(`♻️ Reusing existing payment: ${existingPayment._id}`);
-
       payment = existingPayment;
       payment.amount = amount;
       payment.status = "pending";
@@ -79,8 +67,6 @@ exports.initiateSTKPush = catchAsync(async (req, res, next) => {
       payment.mpesaDetails.resultDescription = undefined;
     } else {
       // Create new payment.
-      console.log(`🆕 Creating new payment for order: ${orderId}`);
-
       payment = new Payment({
         order: orderId,
         user: userId,
@@ -95,11 +81,8 @@ exports.initiateSTKPush = catchAsync(async (req, res, next) => {
     }
 
     await payment.save();
-    console.log(`💾 Payment saved: ${payment._id} - ${payment.transactionRef}`);
 
-    // 6. INITIATE STK PUSH.
-    console.log(`📱 Initiating STK push for payment: ${payment._id}`);
-
+    //Initiate stk push.
     const stkResponse = await mpesaService.initiateSTKPush(
       formattedPhone,
       amount,
@@ -108,7 +91,6 @@ exports.initiateSTKPush = catchAsync(async (req, res, next) => {
       payment._id.toString()
     );
 
-    // 7. UPDATE PAYMENT WITH STK RESPONSE
     payment.status = "processing";
     payment.mpesaDetails.checkoutRequestId = stkResponse.CheckoutRequestID;
     payment.mpesaDetails.merchantRequestId = stkResponse.MerchantRequestID;
@@ -118,9 +100,6 @@ exports.initiateSTKPush = catchAsync(async (req, res, next) => {
 
     await payment.save();
 
-    console.log(`✅ STK push successful for payment: ${payment._id}`);
-
-    // 8. SEND SUCCESS RESPONSE
     res.status(200).json({
       status: "success",
       message:
@@ -136,11 +115,6 @@ exports.initiateSTKPush = catchAsync(async (req, res, next) => {
       },
     });
   } catch (error) {
-    console.error(
-      `❌ STK push failed for payment: ${payment?._id}`,
-      error.message
-    );
-
     // Update payment status to failed if payment was created.
     if (payment) {
       payment.status = "failed";
@@ -154,27 +128,22 @@ exports.initiateSTKPush = catchAsync(async (req, res, next) => {
 
 /**
  * QUERY STK PUSH STATUS.
- *
  * Check the current status of an STK push payment.
  * Useful for checking if payment is still pending or has completed.
- *
  * GET /api/v1/payments/:paymentId/status.
  */
 exports.querySTKPushStatus = catchAsync(async (req, res, next) => {
   const { paymentId } = req.params;
 
-  // 1. FIND PAYMENT RECORD.
   const payment = await Payment.findById(paymentId);
   if (!payment) {
     return next(new APPError("Payment not found", 404));
   }
 
-  // 2. CHECK IF PAYMENT HAS CHECKOUT REQUEST ID.
   if (!payment.mpesaDetails.checkoutRequestId) {
     return next(new APPError("Payment has not been initiated yet", 400));
   }
 
-  // 3. CHECK IF PAYMENT ALREADY COMPLETED/FAILED.
   if (["completed", "failed", "cancelled"].includes(payment.status)) {
     return res.status(200).json({
       status: "success",
@@ -193,21 +162,16 @@ exports.querySTKPushStatus = catchAsync(async (req, res, next) => {
   }
 
   try {
-    // 4. QUERY M-PESA FOR CURRENT STATUS.
-    console.log(`🔍 Querying M-Pesa status for payment: ${payment._id}`);
-
     const queryResponse = await mpesaService.querySTKPushStatus(
       payment.mpesaDetails.checkoutRequestId
     );
 
-    // 5. UPDATE PAYMENT BASED ON QUERY RESPONSE.
     // ResultCode meanings:
     // "0" = Success (payment completed).
     // "1037" = STK push still processing (user hasn't entered PIN yet).
     // Other codes = Failed/Cancelled.
 
     if (queryResponse.ResultCode === "0") {
-      // Payment completed successfully.
       payment.status = "completed";
       payment.mpesaDetails.resultCode = queryResponse.ResultCode;
       payment.mpesaDetails.resultDescription = queryResponse.ResultDesc;
@@ -220,11 +184,6 @@ exports.querySTKPushStatus = catchAsync(async (req, res, next) => {
 
     await payment.save();
 
-    console.log(
-      `📊 Status updated for payment: ${payment._id} - Status: ${payment.status}`
-    );
-
-    // 6. SEND RESPONSE
     res.status(200).json({
       status: "success",
       message: "Payment status retrieved successfully",
@@ -241,27 +200,18 @@ exports.querySTKPushStatus = catchAsync(async (req, res, next) => {
       },
     });
   } catch (error) {
-    console.error(
-      `❌ Failed to query status for payment: ${payment._id}`,
-      error.message
-    );
     return next(new APPError(error.message, 500));
   }
 });
 
 /**
  * STK PUSH CALLBACK HANDLER.
- *
  * M-Pesa calls this endpoint when payment is completed/failed.
  * This is an automated webhook, not called by frontend.
- *
  * POST /api/v1/payments/stk-callback.
  */
 exports.stkCallback = catchAsync(async (req, res, next) => {
-  console.log("📨 Received STK callback from M-Pesa");
-
   try {
-    // Process the callback and update payment.
     const payment = await mpesaService.processSTKCallback(req.body);
 
     // Always acknowledge receipt to M-Pesa (prevents retries).
@@ -273,8 +223,6 @@ exports.stkCallback = catchAsync(async (req, res, next) => {
       },
     });
 
-    console.log(`✅ STK callback processed for payment: ${payment._id}`);
-
     // TODO: we will add webhook notifications here.
     // Example: Send email, update order status, emit socket event, etc.
     // if (payment.status === 'completed') {
@@ -282,8 +230,6 @@ exports.stkCallback = catchAsync(async (req, res, next) => {
     //   await emailService.sendPaymentConfirmation(payment.user, payment);
     // }
   } catch (error) {
-    console.error("❌ STK callback processing failed:", error.message);
-
     // Still acknowledge to M-Pesa to prevent retries.
     res.status(200).json({
       ResultCode: 0,
@@ -294,9 +240,7 @@ exports.stkCallback = catchAsync(async (req, res, next) => {
 
 /**
  * GET SINGLE PAYMENT
- *
  * Retrieve details of a specific payment.
- *
  * GET /api/v1/payments/:id
  */
 exports.getPayment = catchAsync(async (req, res, next) => {
@@ -328,9 +272,7 @@ exports.getPayment = catchAsync(async (req, res, next) => {
 
 /**
  * GET USER'S PAYMENTS
- *
  * Retrieve all payments for the authenticated user with pagination.
- *
  * GET /api/v1/payments/my-payments?page=1&limit=10&status=completed
  */
 exports.getUserPayments = catchAsync(async (req, res, next) => {
@@ -370,23 +312,21 @@ exports.getUserPayments = catchAsync(async (req, res, next) => {
 });
 
 /**
- * CANCEL PENDING PAYMENT
- *
+ * CANCEL PENDING PAYMENT.
  * Cancel a payment that is still pending or processing.
  * Users can only cancel their own payments.
- *
  * PATCH /api/v1/payments/:paymentId/cancel
  */
 exports.cancelPayment = catchAsync(async (req, res, next) => {
   const { paymentId } = req.params;
 
-  // Find payment
+  //Find payment.
   const payment = await Payment.findById(paymentId);
   if (!payment) {
     return next(new APPError("Payment not found", 404));
   }
 
-  // Check ownership (users can only cancel their own payments)
+  //Check ownership (users can only cancel their own payments).
   if (req.user.role !== "admin" && payment.user.toString() !== req.user.id) {
     return next(
       new APPError("You do not have permission to cancel this payment", 403)
@@ -408,8 +348,6 @@ exports.cancelPayment = catchAsync(async (req, res, next) => {
   payment.mpesaDetails.resultDescription = "Payment cancelled by user";
   await payment.save();
 
-  console.log(`🚫 Payment cancelled: ${payment._id} by user: ${req.user.id}`);
-
   res.status(200).json({
     status: "success",
     message: "Payment cancelled successfully",
@@ -422,12 +360,10 @@ exports.cancelPayment = catchAsync(async (req, res, next) => {
 });
 
 /**
- * GET ALL PAYMENTS (ADMIN ONLY)
- *
+ * GET ALL PAYMENTS (ADMIN ONLY).
  * Retrieve all payments with filtering and pagination.
  * Only accessible by admin users.
- *
- * GET /api/v1/payments?page=1&limit=10&status=completed&startDate=2024-01-01&endDate=2024-12-31
+ * GET /api/v1/payments?page=1&limit=10&status=completed&startDate=2024-01-01&endDate=2024-12-31.
  */
 exports.getAllPayments = catchAsync(async (req, res, next) => {
   const {
@@ -439,7 +375,7 @@ exports.getAllPayments = catchAsync(async (req, res, next) => {
     phoneNumber,
   } = req.query;
 
-  // Build query filters
+  // Build query filters.
   let query = {};
 
   if (status) {
@@ -453,7 +389,7 @@ exports.getAllPayments = catchAsync(async (req, res, next) => {
     );
   }
 
-  // Date range filter
+  // Date range filter.
   if (startDate || endDate) {
     query.createdAt = {};
     if (startDate) {
@@ -464,7 +400,6 @@ exports.getAllPayments = catchAsync(async (req, res, next) => {
     }
   }
 
-  // Execute query
   const payments = await Payment.find(query)
     .populate("order", "orderNumber totalAmount")
     .populate("user", "name email phone")
@@ -489,16 +424,14 @@ exports.getAllPayments = catchAsync(async (req, res, next) => {
 });
 
 /**
- * PAYMENT STATISTICS (ADMIN ONLY)
- *
+ * PAYMENT STATISTICS (ADMIN ONLY).
  * Get payment statistics and summary data.
- *
- * GET /api/v1/payments/stats/summary?startDate=2024-01-01&endDate=2024-12-31
+ * GET /api/v1/payments/stats/summary?startDate=2024-01-01&endDate=2024-12-31.
  */
 exports.getPaymentStats = catchAsync(async (req, res, next) => {
   const { startDate, endDate } = req.query;
 
-  // Build date filter
+  // Build date filter.
   const matchStage = {};
   if (startDate || endDate) {
     matchStage.createdAt = {};
@@ -536,7 +469,7 @@ exports.getPaymentStats = catchAsync(async (req, res, next) => {
     },
   ]);
 
-  // Get daily payment counts (last 30 days)
+  // Get daily payment counts (last 30 days).
   const thirtyDaysAgo = new Date();
   thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
 
@@ -579,25 +512,18 @@ exports.getPaymentStats = catchAsync(async (req, res, next) => {
 });
 
 /**
- * CLEANUP EXPIRED PAYMENTS
- *
+ * CLEANUP EXPIRED PAYMENTS.
  * Mark expired payments as timeout.
  * This can be called by a cron job or manually by admin.
- *
- * POST /api/v1/payments/cleanup/expired
+ * POST /api/v1/payments/cleanup/expired.
  */
 exports.cleanupExpiredPayments = catchAsync(async (req, res, next) => {
-  console.log("🧹 Starting cleanup of expired payments...");
-
-  // Find payments that are expired and still pending/processing
   const expiredPayments = await Payment.find({
     status: { $in: ["pending", "processing"] },
     expiresAt: { $lte: new Date() },
   });
 
-  console.log(`Found ${expiredPayments.length} expired payments`);
-
-  // Update all expired payments
+  // Update all expired payments.
   const updatePromises = expiredPayments.map((payment) => {
     payment.status = "timeout";
     payment.mpesaDetails.resultDescription =
@@ -606,8 +532,6 @@ exports.cleanupExpiredPayments = catchAsync(async (req, res, next) => {
   });
 
   await Promise.all(updatePromises);
-
-  console.log(`✅ Cleaned up ${expiredPayments.length} expired payments`);
 
   res.status(200).json({
     status: "success",
