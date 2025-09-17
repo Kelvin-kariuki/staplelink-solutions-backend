@@ -73,6 +73,18 @@ const productSchema = new mongoose.Schema(
       type: String,
       default: "1 year",
     },
+    isFeatured: {
+      type: Boolean,
+      default: false,
+    },
+    salesCount: {
+      type: Number,
+      default: 0,
+    },
+    featuredOrder: {
+      type: Number,
+      default: 0,
+    },
     createdAt: {
       type: Date,
       default: Date.now(),
@@ -112,6 +124,10 @@ productSchema.pre("save", function (next) {
   }
   next();
 });
+
+productSchema.index({ salesCount: -1 });
+productSchema.index({ isFeatured: 1, featuredOrder: 1 });
+productSchema.index({ inStock: 1 });
 
 const Product = mongoose.model("Product", productSchema);
 

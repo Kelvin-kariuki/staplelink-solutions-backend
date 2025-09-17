@@ -3,6 +3,9 @@ const productController = require("../controllers/productController");
 
 const router = express.Router();
 
+router.get("/top-selling", productController.getTopSellingProducts);
+router.get("/featured", productController.getFeaturedProducts);
+
 router
   .route("/")
   .get(productController.getAllProducts)

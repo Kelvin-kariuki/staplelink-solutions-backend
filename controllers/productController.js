@@ -97,9 +97,6 @@ exports.updateProduct = catchAsync(async (req, res, next) => {
     return next(new AppError("No product found with that ID", 404));
   }
 
-  console.log("📝 Update request body:", req.body);
-  console.log("📁 Files received:", req.files);
-
   // 1. Get existing images that should be kept (from frontend)
   let existingImages = [];
   if (req.body.existingImages) {
@@ -108,26 +105,21 @@ exports.updateProduct = catchAsync(async (req, res, next) => {
       : [req.body.existingImages];
   }
 
-  console.log("🔄 Existing images to keep:", existingImages);
-
   // 2. Process new uploaded images
   let newImages = [];
   if (req.body.images && req.body.images.length > 0) {
     // These are the processed images from resizeProductImages middleware
     newImages = req.body.images;
-    console.log("✨ New processed images:", newImages);
   }
 
   // 3. Combine existing + new images
   const finalImages = [...existingImages, ...newImages];
-  console.log("📸 Final images array:", finalImages);
+  // console.log("📸 Final images array:", finalImages);
 
   // 4. Remove images array from req.body to avoid conflicts, then add the final array
   const updateData = { ...req.body };
   delete updateData.existingImages; // Remove this field as it's not part of the schema
   updateData.images = finalImages;
-
-  console.log("💾 Final update data:", updateData);
 
   // 5. Update the product
   const updatedProduct = await Product.findByIdAndUpdate(
@@ -138,8 +130,6 @@ exports.updateProduct = catchAsync(async (req, res, next) => {
       runValidators: true,
     }
   );
-
-  console.log("✅ Updated product images:", updatedProduct.images);
 
   res.status(200).json({
     status: "success",
@@ -185,6 +175,45 @@ exports.getAllProducts = factory.getAll(Product, {
 });
 
 exports.getProductById = factory.getOne(Product, { path: "reviews" });
+
+// Get top selling products.
+exports.getTopSellingProducts = catchAsync(async (req, res, next) => {
+  const limit = parseInt(req.query.limit) || 6;
+
+  const products = await Product.find({ inStock: true })
+    .sort({ salesCount: -1, ratingsAverage: -1 })
+    .limit(limit)
+    .select("name price priceDiscount images ratingsAverage reviews category");
+
+  res.status(200).json({
+    status: "success",
+    results: products.length,
+    data: {
+      data: products,
+    },
+  });
+});
+
+// Get featured products
+exports.getFeaturedProducts = catchAsync(async (req, res, next) => {
+  const limit = parseInt(req.query.limit) || 3;
+
+  const products = await Product.find({
+    isFeatured: true,
+    inStock: true,
+  })
+    .sort({ featuredOrder: 1, createdAt: -1 })
+    .limit(limit)
+    .select("name price priceDiscount images ratingsAverage reviews category");
+
+  res.status(200).json({
+    status: "success",
+    results: products.length,
+    data: {
+      data: products,
+    },
+  });
+});
 
 // exports.createProduct = factory.createOne(Product);
 
