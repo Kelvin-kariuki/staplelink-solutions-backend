@@ -37,8 +37,10 @@ module.exports = class Email {
       host: process.env.EMAIL_HOST,
       port: process.env.EMAIL_PORT,
       auth: {
-        user: process.env.EMAIL_USERNAME,
-        pass: process.env.EMAIL_PASSWORD,
+        user: "ff759396bd7c8b",
+        //process.env.EMAIL_USERNAME,
+        pass: "278d2ab93a55d0"
+        //process.env.EMAIL_PASSWORD,
       },
     });
   }
